@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Turn Rotary Accumulation Table — Realistic Simulation</title>
+<style>
+  :root {
+    --bg: #eef3f8;
+    --panel: rgba(255,255,255,.96);
+    --ink: #172033;
+    --muted: #667085;
+    --line: #d8e0eb;
+    --machine: #27364f;
+    --machine-dark: #111827;
+    --accent: #ff7a1a;
+    --accent-soft: #fff0e4;
+    --green: #12a66a;
+    --danger: #d92d43;
+    --shadow: 0 18px 55px rgba(16,24,40,.13);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 8% 2%, #fff 0 8%, transparent 30%),
+      linear-gradient(135deg, #eaf0f6, #f8fafc);
+  }
+
+  .page {
+    width: min(1500px, 100%);
+    margin: 0 auto;
+    padding: 26px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: #a94300;
+    font-size: 13px;
+    font-weight: 900;
+  }
+
+  h1 {
+    margin: 13px 0 8px;
+    font-size: clamp(30px, 4vw, 52px);
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+  }
+
+  .sub {
+    max-width: 1000px;
+    margin: 0 0 20px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(340px, .72fr);
+    gap: 18px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+  }
+
+  .sim-card { overflow: hidden; }
+
+  .sim-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #e7ebf2;
+  }
+
+  .sim-head strong { font-size: 18px; }
+  .sim-head small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 900;
+    font-size: 13px;
+  }
+
+  .status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 5px rgba(18,166,106,.13);
+  }
+
+  .canvas-wrap { padding: 17px; }
+
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/10;
+    min-height: 500px;
+    overflow: hidden;
+    border: 1px solid #dce4ef;
+    border-radius: 20px;
+    background:
+      linear-gradient(#edf2f7 1px, transparent 1px),
+      linear-gradient(90deg, #edf2f7 1px, transparent 1px),
+      #fafcff;
+    background-size: 28px 28px;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .legend {
+    position: absolute;
+    left: 16px;
+    top: 15px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .chip {
+    padding: 7px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.9);
+    border: 1px solid #dbe3ee;
+    box-shadow: 0 6px 18px rgba(16,24,40,.07);
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  .chip.orange { color: #a94300; border-color: #ffd0af; background: #fff8f2; }
+  .chip.green { color: #087f5b; border-color: #b9ebd5; background: #effcf6; }
+
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 11px;
+    margin-top: 13px;
+  }
+
+  button {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 13px;
+    font-weight: 900;
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+
+  button:hover { transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+
+  .primary { color: #fff; background: var(--machine); box-shadow: 0 8px 18px rgba(39,54,79,.2); }
+  .secondary { color: #344054; background: #edf2f7; }
+  .warning { color: #a94300; background: var(--accent-soft); }
+  .danger { color: #b42332; background: #ffe8eb; }
+
+  .side { padding: 22px; }
+  .side h2 { margin: 0 0 15px; font-size: 22px; }
+
+  .control {
+    margin: 14px 0;
+    padding: 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 17px;
+    background: #f8fafc;
+  }
+
+  .control-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 850;
+  }
+
+  .value { color: #a94300; font-weight: 950; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle input { display: none; }
+
+  .toggle-ui {
+    width: 52px;
+    height: 30px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    padding: 3px;
+    transition: .2s;
+  }
+
+  .toggle-ui::after {
+    content: "";
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 2px 8px rgba(16,24,40,.18);
+    transition: .2s;
+  }
+
+  .toggle input:checked + .toggle-ui { background: var(--green); }
+  .toggle input:checked + .toggle-ui::after { transform: translateX(22px); }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 17px 0;
+  }
+
+  .metric {
+    padding: 13px;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    background: #fff;
+  }
+
+  .metric span {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .metric strong {
+    font-size: 23px;
+    letter-spacing: -0.04em;
+  }
+
+  .explain {
+    padding-top: 16px;
+    border-top: 1px solid #e6eaf1;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 11px;
+    margin: 13px 0;
+  }
+
+  .num {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    color: #fff;
+    background: var(--machine);
+    font-weight: 900;
+  }
+
+  .step strong { display: block; margin-bottom: 4px; }
+  .step p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+  }
+
+  .note {
+    margin-top: 15px;
+    padding: 13px;
+    border: 1px solid #ffd4b4;
+    border-radius: 14px;
+    background: #fff8f2;
+    color: #8c3900;
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  footer {
+    margin-top: 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  @media (max-width: 1000px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 700px) {
+    .page { padding: 13px; }
+    .canvas-box { aspect-ratio: 4/5; min-height: 500px; }
+    .buttons { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="eyebrow">ROTARY ACCUMULATION · PHYSICS-STYLE VISUALIZATION</div>
+  <h1>Turn Rotary Accumulation Table</h1>
+  <p class="sub">
+    병이 입구 컨베이어를 따라 실제로 들어오고, 회전 원판의 마찰력과 바깥쪽으로 밀리는 효과를 받아 이동한 뒤,
+    출구 컨베이어로 끊김 없이 빠져나가는 과정을 시각화했습니다.
+  </p>
+
+  <section class="layout">
+    <article class="card sim-card">
+      <div class="sim-head">
+        <div>
+          <strong>회전식 어큐뮬레이션 테이블</strong>
+          <small>투입 → 회전·외측 이동 → 누적 → 연속 배출</small>
+        </div>
+        <div class="status"><span class="status-dot" id="statusDot"></span><span id="statusText">RUNNING</span></div>
+      </div>
+
+      <div class="canvas-wrap">
+        <div class="canvas-box" id="canvasBox">
+          <canvas id="simCanvas"></canvas>
+          <div class="legend">
+            <span class="chip">① 입구 컨베이어</span>
+            <span class="chip orange">② 회전 원판·외측 이동</span>
+            <span class="chip green">③ 출구 컨베이어</span>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button class="primary" id="playBtn">일시정지</button>
+          <button class="secondary" id="addBtn">병 1개 추가</button>
+          <button class="warning" id="gateBtn">출구 막기</button>
+          <button class="danger" id="resetBtn">초기화</button>
+        </div>
+      </div>
+    </article>
+
+    <aside class="card side">
+      <h2>시뮬레이션 제어</h2>
+
+      <div class="control">
+        <div class="control-top">
+          <span>원판 회전 속도</span>
+          <span class="value"><span id="speedText">1.0</span>×</span>
+        </div>
+        <input id="speed" type="range" min="0.3" max="2.4" step="0.1" value="1.0">
+      </div>
+
+      <div class="control">
+        <div class="control-top">
+          <span>외측으로 밀리는 효과</span>
+          <span class="value"><span id="centrifugalText">1.0</span>×</span>
+        </div>
+        <input id="centrifugal" type="range" min="0" max="2.2" step="0.1" value="1.0">
+      </div>
+
+      <div class="control">
+        <div class="control-top">
+          <span>원판과 병 사이의 마찰</span>
+          <span class="value"><span id="frictionText">1.0</span>×</span>
+        </div>
+        <input id="friction" type="range" min="0.3" max="2.0" step="0.1" value="1.0">
+      </div>
+
+      <div class="control">
+        <div class="control-top">
+          <span>자동 투입 간격</span>
+          <span class="value"><span id="feedText">1.2</span>초</span>
+        </div>
+        <input id="feed" type="range" min="0.55" max="3.0" step="0.05" value="1.2">
+      </div>
+
+      <div class="control">
+        <label class="toggle">
+          <input id="autoFeed" type="checkbox" checked>
+          <span class="toggle-ui"></span>
+          <strong>병 자동 투입</strong>
+        </label>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><span>입구 대기 병</span><strong id="inCount">0</strong></div>
+        <div class="metric"><span>테이블 위 병</span><strong id="tableCount">0</strong></div>
+        <div class="metric"><span>누적 배출 병</span><strong id="outCount">0</strong></div>
+        <div class="metric"><span>출구 상태</span><strong id="gateState" style="font-size:17px">OPEN</strong></div>
+      </div>
+
+      <div class="explain">
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <strong>입구에서 연속 투입</strong>
+            <p>병은 왼쪽 컨베이어 위에서 줄을 유지하며 움직이고, 원판에 닿는 순간 현재 위치와 속도를 그대로 이어받습니다.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <strong>회전과 외측 이동</strong>
+            <p>원판의 접선 방향 마찰이 병을 시계 방향으로 끌고 가고, 회전 속도가 높아질수록 병은 바깥쪽 림으로 밀려납니다.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <strong>끊김 없는 배출</strong>
+            <p>오른쪽 접선 위치에 도달한 병은 위치가 순간 이동하지 않고, 현재 속도에서 출구 컨베이어 속도로 자연스럽게 전환됩니다.</p>
+          </div>
+        </div>
+
+        <div class="note">
+          이 자료는 교육용 시각화를 위한 간이 물리 모델입니다. 실제 설비의 병 형상, 마찰계수, 원판 재질,
+          가이드 레일 구조에 따라 이동 양상은 달라질 수 있습니다.
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <footer>Standalone HTML · Canvas 기반 · 외부 라이브러리 없음</footer>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById("simCanvas");
+  const box = document.getElementById("canvasBox");
+  const ctx = canvas.getContext("2d");
+
+  const playBtn = document.getElementById("playBtn");
+  const addBtn = document.getElementById("addBtn");
+  const gateBtn = document.getElementById("gateBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const speedInput = document.getElementById("speed");
+  const centrifugalInput = document.getElementById("centrifugal");
+  const frictionInput = document.getElementById("friction");
+  const feedInput = document.getElementById("feed");
+  const autoFeed = document.getElementById("autoFeed");
+
+  const speedText = document.getElementById("speedText");
+  const centrifugalText = document.getElementById("centrifugalText");
+  const frictionText = document.getElementById("frictionText");
+  const feedText = document.getElementById("feedText");
+
+  const inCount = document.getElementById("inCount");
+  const tableCount = document.getElementById("tableCount");
+  const outCount = document.getElementById("outCount");
+  const gateState = document.getElementById("gateState");
+  const statusText = document.getElementById("statusText");
+  const statusDot = document.getElementById("statusDot");
+
+  let W = 1000, H = 625, dpr = 1;
+  let running = true;
+  let gateClosed = false;
+  let bottles = [];
+  let nextId = 1;
+  let discharged = 0;
+  let feedTimer = 0;
+  let last = performance.now();
+
+  const BOTTLE_R = 12;
+  const MAX_BOTTLES = 46;
+
+  function geometry() {
+    const mobile = W < 700;
+    const R = mobile ? Math.min(W * .38, H * .30) : Math.min(W * .29, H * .39);
+    const cx = mobile ? W * .48 : W * .48;
+    const cy = mobile ? H * .43 : H * .47;
+    const inletY = cy;
+    const inletStart = -45;
+    const inletEnd = cx - R + 12;
+    const outletX = cx + R - 8;
+    const outletStartY = cy - 4;
+    const outletEndY = H + 60;
+    return { cx, cy, R, inletY, inletStart, inletEnd, outletX, outletStartY, outletEndY };
+  }
+
+  function resize() {
+    const rect = box.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(320, rect.width);
+    H = Math.max(420, rect.height);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function addBottle(force = false) {
+    if (bottles.length >= MAX_BOTTLES) return;
+
+    const g = geometry();
+    const infeed = bottles.filter(b => b.state === "infeed");
+    const leftmost = infeed.reduce((m, b) => Math.min(m, b.x), Infinity);
+
+    if (!force && leftmost < 35) return;
+
+    bottles.push({
+      id: nextId++,
+      state: "infeed",
+      x: g.inletStart,
+      y: g.inletY,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      tilt: (Math.random() - .5) * .08,
+      trail: []
+    });
+  }
+
+  function reset() {
+    bottles = [];
+    nextId = 1;
+    discharged = 0;
+    feedTimer = 0;
+    running = true;
+    gateClosed = false;
+    playBtn.textContent = "일시정지";
+    gateBtn.textContent = "출구 막기";
+    for (let i = 0; i < 7; i++) {
+      setTimeout(() => addBottle(true), i * 150);
+    }
+    updateUI();
+  }
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  function drawRoundedRect(x, y, w, h, r, fill, stroke, lineWidth = 1) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  }
+
+  function drawConveyors(g) {
+    // inlet bed
+    drawRoundedRect(0, g.inletY - 43, g.inletEnd + 28, 86, 15, "#293951", "#111827", 4);
+    // outlet bed
+    drawRoundedRect(g.outletX - 43, g.outletStartY - 12, 86, H - g.outletStartY + 40, 15, "#293951", "#111827", 4);
+
+    ctx.save();
+    ctx.globalAlpha = .48;
+    ctx.strokeStyle = "rgba(255,255,255,.7)";
+    ctx.lineWidth = 4;
+
+    for (let x = 18; x < g.inletEnd; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, g.inletY - 31);
+      ctx.lineTo(x, g.inletY + 31);
+      ctx.stroke();
+    }
+
+    for (let y = g.outletStartY + 8; y < H; y += 28) {
+      ctx.beginPath();
+      ctx.moveTo(g.outletX - 31, y);
+      ctx.lineTo(g.outletX + 31, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // direction arrows
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.lineWidth = 3;
+    for (let x = 65; x < g.inletEnd - 50; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x - 18, g.inletY);
+      ctx.lineTo(x + 18, g.inletY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 18, g.inletY);
+      ctx.lineTo(x + 8, g.inletY - 7);
+      ctx.lineTo(x + 8, g.inletY + 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (let y = g.outletStartY + 75; y < H - 35; y += 110) {
+      ctx.beginPath();
+      ctx.moveTo(g.outletX, y - 18);
+      ctx.lineTo(g.outletX, y + 18);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(g.outletX, y + 18);
+      ctx.lineTo(g.outletX - 7, y + 8);
+      ctx.lineTo(g.outletX + 7, y + 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTable(g, time) {
+    // shadow
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(g.cx + 5, g.cy + 14, g.R + 16, g.R + 13, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(15,23,42,.20)";
+    ctx.fill();
+    ctx.restore();
+
+    // dark outer frame
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, g.R + 13, 0, Math.PI * 2);
+    ctx.fillStyle = "#1c283a";
+    ctx.fill();
+
+    // disc
+    const grad = ctx.createRadialGradient(g.cx - g.R * .28, g.cy - g.R * .34, 10, g.cx, g.cy, g.R);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(.65, "#f2f5f8");
+    grad.addColorStop(1, "#d8e0e8");
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, g.R, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#f08a24";
+    ctx.stroke();
+
+    // rotating radial marks
+    const omegaVisual = Number(speedInput.value);
+    const rot = time * .00028 * omegaVisual;
+    ctx.save();
+    ctx.translate(g.cx, g.cy);
+    ctx.rotate(rot);
+    ctx.globalAlpha = .16;
+    ctx.strokeStyle = "#b7c2d0";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 18; i++) {
+      ctx.rotate((Math.PI * 2) / 18);
+      ctx.beginPath();
+      ctx.moveTo(g.R * .22, 0);
+      ctx.lineTo(g.R * .88, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // ring guide
+    ctx.save();
+    ctx.setLineDash([7, 8]);
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, g.R * .78, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,122,26,.28)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // center hub
+    const hub = ctx.createRadialGradient(g.cx - 6, g.cy - 7, 2, g.cx, g.cy, 30);
+    hub.addColorStop(0, "#dce3eb");
+    hub.addColorStop(.42, "#64748b");
+    hub.addColorStop(.44, "#334155");
+    hub.addColorStop(1, "#111827");
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, 24, 0, Math.PI * 2);
+    ctx.fillStyle = hub;
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(255,255,255,.86)";
+    ctx.stroke();
+
+  }
+
+  function drawGate(g) {
+    ctx.save();
+    ctx.translate(g.outletX, g.outletStartY + 6);
+
+    if (gateClosed) {
+      ctx.rotate(Math.PI / 2);
+      drawRoundedRect(-8, -58, 16, 116, 8, "#d92d43", "#8e1b2a", 2);
+    } else {
+      drawRoundedRect(-8, -58, 16, 116, 8, "#12a66a", "#087f5b", 2);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = "#667085";
+    ctx.font = "800 12px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("배출 게이트", g.outletX + 64, g.outletStartY - 58);
+  }
+
+  function drawBottle(b) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.angle + b.tilt);
+
+    // shadow
+    ctx.globalAlpha = .18;
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.ellipse(4, 6, 12, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // bottle body
+    const bodyGrad = ctx.createLinearGradient(-9, 0, 9, 0);
+    bodyGrad.addColorStop(0, "#087f5b");
+    bodyGrad.addColorStop(.38, "#24c785");
+    bodyGrad.addColorStop(.62, "#54dda5");
+    bodyGrad.addColorStop(1, "#0a8e63");
+
+    drawRoundedRect(-9, -12, 18, 27, 6, bodyGrad, "#087f5b", 1.8);
+    drawRoundedRect(-4, -19, 8, 8, 3, "#149b6b", "#087f5b", 1.4);
+    drawRoundedRect(-5, -22, 10, 4, 2, "#075f46", null);
+
+    // label
+    drawRoundedRect(-6, -4, 12, 10, 3, "rgba(255,255,255,.82)", null);
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fillRect(-4, -10, 3, 7);
+
+    ctx.restore();
+  }
+
+  function solveInfeed(dt, g) {
+    const beltSpeed = 105;
+    const line = bottles.filter(b => b.state === "infeed").sort((a,b) => b.x - a.x);
+
+    for (let i = 0; i < line.length; i++) {
+      const b = line[i];
+      let targetV = beltSpeed;
+
+      if (i > 0) {
+        const ahead = line[i - 1];
+        const gap = ahead.x - b.x;
+        if (gap < BOTTLE_R * 2.25) targetV = Math.min(targetV, Math.max(0, (gap - BOTTLE_R * 2) * 8));
+      }
+
+      b.vx += (targetV - b.vx) * Math.min(1, dt * 7);
+      b.x += b.vx * dt;
+      b.y += (g.inletY - b.y) * Math.min(1, dt * 12);
+      b.angle = Math.PI / 2;
+
+      if (b.x >= g.inletEnd) {
+        // 원판에 닿은 현재 위치와 속도를 유지한 채 상태만 변경
+        b.state = "table";
+        b.x = g.inletEnd;
+        b.y = g.inletY;
+        b.vx = Math.max(55, b.vx);
+        b.vy = -18;
+      }
+    }
+  }
+
+  function solveTable(dt, g) {
+    const table = bottles.filter(b => b.state === "table");
+    const speedScale = Number(speedInput.value);
+    const frictionScale = Number(frictionInput.value);
+    const centrifugalScale = Number(centrifugalInput.value);
+
+    // px/s/radian에 가까운 시각적 각속도
+    const omega = 0.72 * speedScale;
+    const surfaceCoupling = 2.8 * frictionScale;
+    const outwardStrength = 0.52 * centrifugalScale * speedScale * speedScale;
+    const drag = Math.pow(0.18, dt);
+
+    for (const b of table) {
+      const dx = b.x - g.cx;
+      const dy = b.y - g.cy;
+      const r = Math.max(1, Math.hypot(dx, dy));
+      const ux = dx / r;
+      const uy = dy / r;
+
+      // 시계 방향 접선 벡터
+      // Canvas에서는 아래쪽이 +Y이므로 (-uy, ux)가 화면상 시계 방향입니다.
+      const tx = -uy;
+      const ty = ux;
+
+      // 원판 표면 속도에 점진적으로 따라가도록 마찰력 적용
+      const surfaceV = omega * r;
+      const targetVx = tx * surfaceV;
+      const targetVy = ty * surfaceV;
+      b.vx += (targetVx - b.vx) * surfaceCoupling * dt;
+      b.vy += (targetVy - b.vy) * surfaceCoupling * dt;
+
+      // 바깥쪽으로 밀리는 효과
+      const outward = outwardStrength * r;
+      b.vx += ux * outward * dt;
+      b.vy += uy * outward * dt;
+
+      // 약한 감쇠
+      b.vx *= drag;
+      b.vy *= drag;
+
+      // 입구 가이드: 막 들어온 병이 원판 안쪽으로 튀어나가지 않도록
+      if (b.x < g.cx - g.R + 25 && Math.abs(b.y - g.cy) < 52) {
+        b.vx += 75 * dt;
+      }
+
+      // 외곽 림과 충돌
+      const maxR = g.R - BOTTLE_R - 5;
+      if (r > maxR) {
+        const penetration = r - maxR;
+        b.x -= ux * penetration;
+        b.y -= uy * penetration;
+
+        const vn = b.vx * ux + b.vy * uy;
+        if (vn > 0) {
+          b.vx -= ux * vn * 1.28;
+          b.vy -= uy * vn * 1.28;
+        }
+
+        // 림을 따라 미끄러지는 성분을 조금 유지
+        b.vx += tx * 12 * dt * speedScale;
+        b.vy += ty * 12 * dt * speedScale;
+      }
+    }
+
+    // 병-병 충돌
+    for (let i = 0; i < table.length; i++) {
+      for (let j = i + 1; j < table.length; j++) {
+        const a = table[i];
+        const b = table[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        const minD = BOTTLE_R * 2.05;
+
+        if (d < minD) {
+          if (d < .001) { dx = 1; dy = 0; d = 1; }
+          const nx = dx / d;
+          const ny = dy / d;
+          const overlap = minD - d;
+
+          a.x -= nx * overlap * .5;
+          a.y -= ny * overlap * .5;
+          b.x += nx * overlap * .5;
+          b.y += ny * overlap * .5;
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const rel = rvx * nx + rvy * ny;
+          if (rel < 0) {
+            const impulse = -rel * .48;
+            a.vx -= nx * impulse;
+            a.vy -= ny * impulse;
+            b.vx += nx * impulse;
+            b.vy += ny * impulse;
+          }
+        }
+      }
+    }
+
+    // 배출구 전환: 현재 위치와 속도를 유지하여 텔레포트 방지
+    for (const b of table) {
+      const nearExitX = b.x > g.cx + g.R - 58;
+      const nearExitY = b.y > g.cy - 38 && b.y < g.cy + 52;
+      const headingDown = b.vy > 0;
+
+      if (!gateClosed && nearExitX && nearExitY && headingDown) {
+        b.state = "outfeed";
+        b.vx = clamp(b.vx, -20, 35);
+        b.vy = Math.max(35, b.vy);
+      }
+    }
+
+    // 위치 적분
+    for (const b of table) {
+      if (b.state !== "table") continue;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.angle = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+    }
+  }
+
+  function solveOutfeed(dt, g) {
+    const out = bottles.filter(b => b.state === "outfeed").sort((a,b) => b.y - a.y);
+    const beltSpeed = 112;
+
+    for (let i = 0; i < out.length; i++) {
+      const b = out[i];
+
+      let targetVy = beltSpeed;
+      if (i > 0) {
+        const ahead = out[i - 1];
+        const gap = ahead.y - b.y;
+        if (gap < BOTTLE_R * 2.25) targetVy = Math.min(targetVy, Math.max(0, (gap - BOTTLE_R * 2) * 8));
+      }
+
+      b.vx += (0 - b.vx) * Math.min(1, dt * 7);
+      b.vy += (targetVy - b.vy) * Math.min(1, dt * 7);
+
+      // 출구 컨베이어 중심으로 자연스럽게 정렬
+      // 상태 전환 직후의 위치를 유지하면서 점진적으로 컨베이어 중심에 붙습니다.
+      b.x += (g.outletX - b.x) * Math.min(1, dt * 7.0);
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.angle += (Math.PI - b.angle) * Math.min(1, dt * 7);
+
+      if (b.y > H + 40) {
+        bottles = bottles.filter(x => x.id !== b.id);
+        discharged++;
+      }
+    }
+  }
+
+  function updatePhysics(dt) {
+    const g = geometry();
+
+    feedTimer += dt;
+    if (autoFeed.checked && feedTimer >= Number(feedInput.value)) {
+      feedTimer = 0;
+      addBottle(false);
+    }
+
+    solveInfeed(dt, g);
+    solveTable(dt, g);
+    solveOutfeed(dt, g);
+  }
+
+  function draw(time) {
+    ctx.clearRect(0, 0, W, H);
+    const g = geometry();
+
+    drawConveyors(g);
+    drawTable(g, time);
+    drawGate(g);
+
+    // 진행 방향의 접선 벡터 표시
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,122,26,.36)";
+    ctx.fillStyle = "rgba(255,122,26,.45)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      const r = g.R * .70;
+      const x = g.cx + Math.cos(a) * r;
+      const y = g.cy + Math.sin(a) * r;
+      const tx = -Math.sin(a);
+      const ty = Math.cos(a);
+      ctx.beginPath();
+      ctx.moveTo(x - tx * 13, y - ty * 13);
+      ctx.lineTo(x + tx * 13, y + ty * 13);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    for (const b of bottles) drawBottle(b);
+  }
+
+  function updateUI() {
+    inCount.textContent = bottles.filter(b => b.state === "infeed").length;
+    tableCount.textContent = bottles.filter(b => b.state === "table").length;
+    outCount.textContent = discharged;
+    gateState.textContent = gateClosed ? "BLOCKED" : "OPEN";
+    gateState.style.color = gateClosed ? "#d92d43" : "#12a66a";
+    statusText.textContent = running ? "RUNNING" : "PAUSED";
+    statusDot.style.background = running ? "#12a66a" : "#d92d43";
+    statusDot.style.boxShadow = running
+      ? "0 0 0 5px rgba(18,166,106,.13)"
+      : "0 0 0 5px rgba(217,45,67,.13)";
+  }
+
+  function loop(now) {
+    const dt = Math.min((now - last) / 1000, .03);
+    last = now;
+
+    if (running) updatePhysics(dt);
+    draw(now);
+    updateUI();
+    requestAnimationFrame(loop);
+  }
+
+  playBtn.addEventListener("click", () => {
+    running = !running;
+    playBtn.textContent = running ? "일시정지" : "다시 시작";
+  });
+
+  addBtn.addEventListener("click", () => addBottle(true));
+
+  gateBtn.addEventListener("click", () => {
+    gateClosed = !gateClosed;
+    gateBtn.textContent = gateClosed ? "출구 열기" : "출구 막기";
+  });
+
+  resetBtn.addEventListener("click", reset);
+
+  speedInput.addEventListener("input", () => speedText.textContent = Number(speedInput.value).toFixed(1));
+  centrifugalInput.addEventListener("input", () => centrifugalText.textContent = Number(centrifugalInput.value).toFixed(1));
+  frictionInput.addEventListener("input", () => frictionText.textContent = Number(frictionInput.value).toFixed(1));
+  feedInput.addEventListener("input", () => feedText.textContent = Number(feedInput.value).toFixed(2));
+
+  window.addEventListener("resize", resize);
+
+  resize();
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
